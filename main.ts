@@ -9,7 +9,7 @@
 // the dossier. Run with MAKEFUN_OUTPUT_DIR set; outside the grader it
 // defaults to /output.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -46,6 +46,14 @@ function main() {
   copyTree(shotsSrc, join(OUT_DIR, 'screenshots'));
   const dossier = buildDossier(OUT_DIR, DOSSIER_CAPS);
   writeFileSync(join(OUT_DIR, 'dossier.json'), dossier);
+
+  // modes the grader expects: files 0644, dirs 0755. The copies arrive
+  // read-only from the read-only source tree, and the dossier lands with
+  // whatever mode the umask gives — normalise them explicitly.
+  chmodSync(join(OUT_DIR, 'dossier.json'), 0o644);
+  for (const d of [join(OUT_DIR, 'game'), join(OUT_DIR, 'game', 'src'), join(OUT_DIR, 'screenshots')]) {
+    if (existsSync(d)) chmodSync(d, 0o755);
+  }
   const files = readdirSync(join(OUT_DIR, 'game'), { recursive: true }).length;
   const shots = readdirSync(join(OUT_DIR, 'screenshots')).length;
   console.log(`handed in: ${files} game files, ${shots} screenshots, dossier ${dossier.length} bytes -> ${OUT_DIR}`);
